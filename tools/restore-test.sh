@@ -4,6 +4,7 @@ set -euxo pipefail
 A=app.interiorsizing
 APK=app/build/outputs/apk/debug/app-debug.apk
 mkdir -p screens
+which ffmpeg || sudo apt-get install -y -q ffmpeg >/dev/null 2>&1
 # small copies of the screenshots go in the log, so they can be looked at from there
 show() { set +x; pip install -q pillow >/dev/null 2>&1 || true; python3 tools/show.py || true; }
 trap show EXIT
@@ -14,9 +15,11 @@ adb shell am start -W -n $A/.MainActivity
 # the first open, over and over: the splash, then Home with nothing missing
 for r in 1 2 3; do
   adb shell am force-stop $A; adb shell pm clear $A; adb logcat -c
+  adb shell screenrecord --time-limit 7 --size 540x1200 /sdcard/open$r.mp4 & sleep 1.5
   adb shell am start -W -n $A/.MainActivity | grep TotalTime
-  for i in 1 2 3 4 5 6 7 8; do date +%s.%N; adb exec-out screencap -p > screens/1-open$r-$i.png; sleep 0.3; done
-  adb logcat -d | grep -iE "chromium|tile memory|cr_|interiorsiz.*skipped" | tail -8 || true
+  wait; adb pull /sdcard/open$r.mp4 open$r.mp4
+  ffmpeg -loglevel error -i open$r.mp4 -vf "fps=5,scale=150:-1,tile=18x2" -frames:v 1 -y screens/1-open$r.png
+  adb logcat -d | grep -iE "T fonts|T off|T frame|tile memory|cr_|interiorsiz.*skipped" | tail -8 || true
 done
 adb shell dumpsys package com.android.webview com.google.android.webview | grep -m2 versionName || true
 adb shell am force-stop $A
