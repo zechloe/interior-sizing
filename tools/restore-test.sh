@@ -11,8 +11,8 @@ snap() { sleep "${2:-6}"; adb exec-out screencap -p > "screens/$1.png"; }
 file() { adb exec-out run-as $A cat "files/data/$1"; }
 adb install "$APK"
 adb shell am start -W -n $A/.MainActivity
-snap 1-first-open 1
-sleep 8
+snap 1a 0; snap 1b 0; snap 1c 1; snap 1d 2
+sleep 5
 adb shell am force-stop $A
 # made-up saved data, with one photo
 printf '/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/yQALCAABAAEBAREA/8wABgAQEAX/2gAIAQEAAD8A0s8g/9k=' | base64 -d > photo.jpg
@@ -52,9 +52,10 @@ assert b['nt'][0]['g'] == 'Client Name' and b['fl']['m']['c'] == 108
 print('Everything came back')
 P
 # type in a box, to see the keyboard and that typing is saved
-adb shell input tap 540 360; sleep 3
-adb shell input text window
-snap 4-keyboard 4
+adb logcat -c
+adb shell input tap 540 360; snap 4-tap 3
+adb shell input text window; snap 5-typed 2
+adb shell dumpsys activity activities | grep -E "ResumedActivity|topResumed" || true
+adb logcat -d | grep -iE "interiorsizing|am_|crash|died|chromium|WindowManager: .*finish|ANR" | grep -v "SHOT" | tail -60
 file state.json | grep -q '"q":"window"'
-adb logcat -d -s chromium:E AndroidRuntime:E | tee log.txt
-! grep -q "FATAL EXCEPTION" log.txt
+adb shell pidof $A
