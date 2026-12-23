@@ -49,6 +49,7 @@ shot("9b-exported"); f = sh("ls -l /sdcard/Download"); print(f); assert f.count(
 js("copyT('Copied words')"); time.sleep(1)
 js("exportNotes('copy','n1')"); shot("9c-copied")
 js("location.replace('#home');hist=0"); time.sleep(.5)
+js("S.q='';draw()")
 bad = 0
 for i in range(14):
     tap("#q"); sh("input text window"); time.sleep(.6); a = js("S.q"); f = front()

@@ -11,8 +11,14 @@ snap() { sleep "${2:-6}"; adb exec-out screencap -p > "screens/$1.png"; }
 file() { adb exec-out run-as $A cat "files/data/$1"; }
 adb install "$APK"
 adb shell am start -W -n $A/.MainActivity
-snap 1a 0; snap 1b 0; snap 1c 1; snap 1d 2
-sleep 5
+# the first open, over and over: the splash, then Home with nothing missing
+for r in 1 2 3; do
+  adb shell am force-stop $A; adb shell pm clear $A; adb logcat -c
+  adb shell am start -W -n $A/.MainActivity | grep TotalTime
+  for i in 1 2 3 4 5 6 7 8; do date +%s.%N; adb exec-out screencap -p > screens/1-open$r-$i.png; sleep 0.3; done
+  adb logcat -d | grep -iE "chromium|tile memory|cr_|interiorsiz.*skipped" | tail -8 || true
+done
+adb shell dumpsys package com.android.webview com.google.android.webview | grep -m2 versionName || true
 adb shell am force-stop $A
 # made-up saved data, with one photo
 printf '/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/yQALCAABAAEBAREA/8wABgAQEAX/2gAIAQEAAD8A0s8g/9k=' | base64 -d > photo.jpg
