@@ -61,7 +61,7 @@ jobs:
         with: { gradle-version: "8.9" }
       - name: Build the earlier releases, to update from
         run: |
-          for r in 1.0.0:v1.0.0-build-12 1.1.0:v1.1.0-build-15; do
+          for r in 1.0.0:v1.0.0-build-12 1.1.0:v1.1.0-build-15 1.1.1:v1.1.1-build-17; do
             git worktree add "$RUNNER_TEMP/${r%:*}" "${r#*:}"
             gradle -p "$RUNNER_TEMP/${r%:*}" :app:assembleDebug --console=plain
             cp "$RUNNER_TEMP/${r%:*}/app/build/outputs/apk/debug/app-debug.apk" "old-${r%:*}.apk"

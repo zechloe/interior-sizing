@@ -7,7 +7,7 @@ import websocket
 
 A = "app.interiorsizing"
 old_apk, new_apk, old_v, new_v = sys.argv[1:5]
-first = old_v == "1.0.0"  # the only one whose colours switch to the new default
+first = old_v == "1.0.0"
 
 def adb(*a, **k):
     return subprocess.run(["adb", *a], capture_output=True, check=True, **k).stdout
@@ -70,7 +70,8 @@ time.sleep(2)
 after = json.loads(read("state.json"))
 lost = [k for k in before if k not in ("ver", "bgc", "cdc") and before[k] != after.get(k)]
 assert not lost, lost
-assert (after["ver"], after["bgc"], after["cdc"]) == ((5, "N", "N") if first else (5, "S", "C")), after
+# the S and C colours are no longer choices, so they switch to the default
+assert [after[k] for k in ("ver", "bgc", "cdc", "mbc", "abc")] == [6, "black", "gray", "stone", "cream"], after
 assert read("photos/photoone.jpg") == photo
 for k, v in state.items():
     if k not in ("ver", "bgc", "cdc", "v", "o", "fl"):

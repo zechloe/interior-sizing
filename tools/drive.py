@@ -42,6 +42,10 @@ sh("input text 7"); tap('[data-key=" "]'); sh("input text 1"); tap('[data-key="/
 print("typed", js("document.querySelector('#bL-i').value"), js("S.v.bL")); assert js("S.v.bL") == 175.25
 sh("input keyevent BACK"); time.sleep(1); print("keyboard closed, still on", js("route()"), front()); assert js("route()") == "bed"
 sh("input keyevent BACK"); time.sleep(1); print("back:", js("route()"))
+# Appearance: a palette changes the page and the phone's own bars, then back to the default
+go("appear"); shot("6b-appearance")
+tap('[data-pal="Fig and Honey"]'); assert js("[S.bgc,S.cdc,S.mbc,S.abc].join()") == "plum,plum,butter,lilac"; shot("6c-fig")
+tap('[data-pal="Plain and Quiet"]'); assert js("[S.bgc,S.cdc,S.mbc,S.abc].join()") == "black,gray,stone,cream"
 go("outlet"); shot("7-outlet"); go("conv"); shot("8-converter"); go("note-n1"); shot("9-note")
 for k in ("pdf", "docx", "txt"):
     js("exportNotes(%r,'n1')" % k); time.sleep(1)
