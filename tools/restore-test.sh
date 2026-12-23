@@ -59,3 +59,7 @@ adb shell dumpsys activity activities | grep -E "ResumedActivity|topResumed" || 
 adb logcat -d | grep -iE "interiorsizing|am_|crash|died|chromium|WindowManager: .*finish|ANR" | grep -v "SHOT" | tail -60
 file state.json | grep -q '"q":"window"'
 adb shell pidof $A
+pip install -q websocket-client
+adb logcat -c
+python3 tools/drive.py || { adb logcat -d | grep -iE "interiorsizing|ActivityManager|ActivityTaskManager|crash|died" | tail -80; exit 1; }
+adb logcat -d | grep -E "FATAL|died" | grep interiorsizing && exit 1 || true
