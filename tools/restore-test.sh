@@ -8,10 +8,12 @@ which ffmpeg || sudo apt-get install -y -q ffmpeg >/dev/null 2>&1
 # small copies of the screenshots go in the log, so they can be looked at from there
 show() { set +x; adb logcat -d -b crash | tail -40; pip install -q pillow >/dev/null 2>&1 || true; python3 tools/show.py || true; }
 trap show EXIT
-# updating from the released 1.0.0 keeps everything
+# updating from each earlier release keeps everything
 printf '/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/yQALCAABAAEBAREA/8wABgAQEAX/2gAIAQEAAD8A0s8g/9k=' | base64 -d > photo.jpg
 pip install -q websocket-client
-python3 tools/upgrade-test.py old.apk "$APK"
+NEW=$(sed -n 's/.*versionName "\(.*\)"/\1/p' app/build.gradle)
+python3 tools/upgrade-test.py old-1.0.0.apk "$APK" 1.0.0 "$NEW"
+python3 tools/upgrade-test.py old-1.1.0.apk "$APK" 1.1.0 "$NEW"
 snap() { sleep "${2:-6}"; adb exec-out screencap -p > "screens/$1.png"; }
 file() { adb exec-out run-as $A cat "files/data/$1"; }
 adb install "$APK"

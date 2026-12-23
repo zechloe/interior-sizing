@@ -1,12 +1,13 @@
-"""Updates the app over the released 1.0.0 on the emulator and checks that everything saved is still there.
+"""Updates the app over an earlier release on the emulator and checks that everything saved is still there.
 
-Used by restore-test.sh. Made-up data only. Usage: python3 tools/upgrade-test.py old.apk new.apk
+Used by restore-test.sh. Made-up data only. Usage: python3 tools/upgrade-test.py old.apk new.apk old-version new-version
 """
 import json, subprocess, sys, time, urllib.request
 import websocket
 
 A = "app.interiorsizing"
-old_apk, new_apk = sys.argv[1:3]
+old_apk, new_apk, old_v, new_v = sys.argv[1:5]
+first = old_v == "1.0.0"  # the only one whose colours switch to the new default
 
 def adb(*a, **k):
     return subprocess.run(["adb", *a], capture_output=True, check=True, **k).stdout
@@ -37,7 +38,7 @@ def put(local, name):
     adb("push", local, "/data/local/tmp/put")
     sh("cat /data/local/tmp/put | run-as %s sh -c 'cat > files/data/%s'" % (A, name))
 
-state = {"ver": 4, "unit": "ft", "also": "in", "fav": ["sofa", "item-dry", "item-mpe"], "fn": {"sofa": "Room Name"},
+state = {"ver": 4 if first else 5, "unit": "ft", "also": "in", "fav": ["sofa", "item-dry", "item-mpe"], "fn": {"sofa": "Room Name"},
          "nt": [{"id": "n1", "t": "Title", "g": "Client Name", "b": "Note text", "u": 1766000000000, "p": [{"k": "photoone", "w": 1, "h": 1, "z": 160}]}],
          "sites": [{"id": "s1", "t": "Client Name", "u": 1766000000000, "c": {"0.1": 1}, "x": ["My item"]}],
          "ow": [{"id": "o1", "k": "a", "a": "XYZ", "m": "Meaning", "d": "", "t": "G"}],
@@ -54,28 +55,28 @@ sh("run-as %s mkdir -p files/data/photos" % A)
 put("old-state.json", "state.json")
 put("photo.jpg", "photos/photoone.jpg")
 ws = open_app()
-assert js(ws, "NA.version()").startswith("Version 1.0.0 ")
-js(ws, "save()")  # 1.0.0 writes the file in its own words
+assert js(ws, "NA.version()").startswith("Version %s " % old_v)
+js(ws, "save()")  # the old app writes the file in its own words
 time.sleep(2)
 before = json.loads(read("state.json"))
 sh("am force-stop " + A)
 
 adb("install", "-r", new_apk)  # the update, over the top
 ws = open_app()
-assert js(ws, "NA.version()").startswith("Version 1.1.0 ")
+assert js(ws, "NA.version()").startswith("Version %s " % new_v)
 assert js(ws, "(async()=>{const i=new Image();i.src=S.nt[0].p[0].d;await i.decode();return i.naturalWidth})()") > 0
 js(ws, "save()")
 time.sleep(2)
 after = json.loads(read("state.json"))
 lost = [k for k in before if k not in ("ver", "bgc", "cdc") and before[k] != after.get(k)]
 assert not lost, lost
-assert (after["ver"], after["bgc"], after["cdc"]) == (5, "N", "N"), after
+assert (after["ver"], after["bgc"], after["cdc"]) == ((5, "N", "N") if first else (5, "S", "C")), after
 assert read("photos/photoone.jpg") == photo
 for k, v in state.items():
     if k not in ("ver", "bgc", "cdc", "v", "o", "fl"):
         assert after[k] == v, k
-print("Updated from 1.0.0: everything saved is still there")
-with open("screens/0-updated.png", "wb") as f:
+print("Updated from %s: everything saved is still there" % old_v)
+with open("screens/0-updated-%s.png" % old_v, "wb") as f:
     f.write(adb("exec-out", "screencap", "-p"))
 sh("am force-stop " + A)
 adb("uninstall", A)

@@ -195,6 +195,7 @@ kib:['Kichler, Bathroom Lighting','https://www.kichler.com/tips-guides/indoor-li
  pmw:['Panasonic Over-the-Range Manual','https://help.na.panasonic.com/wp-content/uploads/2023/02/OTR_InstallInstructions_ENG.pdf'],
  mwi:['Over-the-Range Installation Manual','https://images.thdstatic.com/catalog/pdfImages/5c/5c064b3c-fe54-485b-ac35-a15962113682.pdf'],
  kca:['KitchenAid Range Manual, Canada Section','https://www.kitchenaid.com/content/dam/global/documents/201411/installation-instructions-W10665255-RevD.pdf'],
+ mkm:['City of Markham, Builder Tip 25 (2024 Code)','https://markhammuseum.ca/sites/default/files/2024-12/Builder%20Tip%20No.%2025%20-%20Grab%20Bars%20in%20Barrier-Free%20Washroom%20Stalls.pdf'],
  ohg:['O. Reg. 368/13, Ontario Building Code','https://www.ontario.ca/laws/regulation/r13368'],
  esf:['ESA Flash 25-05 (Ontario, May 2025)','https://esasafe.com/assets/files/esasafe/pdf/Electrical_Safety_Products/Flash_Notices/25-05-FL.pdf'],
  kmw:['KitchenAid, Microwave Sizes','https://www.kitchenaid.com/pinch-of-help/major-appliances/microwave-dimensions.html'],
@@ -363,7 +364,7 @@ const LIB=[
  {id:'mpe',n:'Pendant Light',g:'Mounting Heights',k:'lighting chandelier island dining hanging',m:1,size:[['Above an Island',[30,36],'IS','vis'],['Above a Dining Table',[30,36],'IS','vis'],['Between Pendants',[24,30],'IS','vis'],['Over Open Floor, AFF',84,'IS','vis']]},
  {id:'msw',n:'Light Switch',g:'Mounting Heights',k:'electrical dimmer',m:1,size:[['Centre, AFF',48,'IS','hg']],code:1},
  {id:'mou',n:'Wall Outlet',g:'Mounting Heights',k:'receptacle plug electrical',m:1,size:[['General, Centre, AFF',[12,18],'IS','jas'],['Bathroom, Centre, AFF',[36,40],'IS','hg'],['Behind a Fridge, AFF',48,'CP','ptr']],code:1},
- {id:'mgb',n:'Grab Bar at a Toilet',g:'Mounting Heights',k:'accessible bathroom ada',m:1,size:[['Beside the Toilet, AFF',29.5,'CODE','ohg','ON'],['Behind the Toilet, AFF',[33.125,36.25],'CODE','ohg','ON'],['Top of the Bar, AFF',[33,36],'CODE','ada','US']],code:1,x:'These are rules for accessible public washrooms. In a private home, set the bar where it suits the person.'}
+ {id:'mgb',n:'Grab Bar at a Toilet',g:'Mounting Heights',k:'accessible bathroom ada',m:1,size:[['Beside the Toilet, AFF',29.5,'CODE',['ohg','mkm'],'ON'],['Behind the Toilet, AFF',[33.125,36.25],'CODE',['ohg','mkm'],'ON'],['Top of the Bar, AFF',[33,36],'CODE','ada','US']],code:1,x:'These are rules for accessible public washrooms. In a private home, set the bar where it suits the person.'}
 ];
 const ELEC={
  fridge:[['Voltage','115 to 120 V','IS','aid'],['Breaker','15 or 20 A','IS','aid'],['Circuit','Its own circuit is recommended','IS','aid'],['Kitchen Fridge Outlet','Required','CODE','esa','ON'],['Outlet Protection','GFCI, like every kitchen outlet','CODE','mho','US']],
