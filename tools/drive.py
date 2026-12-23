@@ -59,5 +59,5 @@ for i in range(14):
         bad += 1; shot("bad-%d" % i)
 print("bad rounds", bad)
 sh("input keyevent BACK"); time.sleep(1.5); print("back on Home leaves the app:", not front())
-sh("am start -n %s/.MainActivity" % A); time.sleep(1.5); print("and it is still there:", sh("pidof " + A) == pid, front(), "splash hidden:", js("$('#splash').classList.contains('off')"))
+sh("am start -n %s/.MainActivity" % A); time.sleep(1.5); print("and it is still there:", sh("pidof " + A) == pid, front())
 sys.exit(1 if bad else 0)

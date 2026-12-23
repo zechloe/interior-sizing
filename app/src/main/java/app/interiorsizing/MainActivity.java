@@ -15,9 +15,12 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.SystemClock;
 import android.provider.MediaStore;
 import android.util.AtomicFile;
 import android.util.Base64;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.ViewGroup;
@@ -30,7 +33,10 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -52,11 +58,14 @@ public class MainActivity extends Activity {
     private static final int PICK_PHOTOS = 1;
     private static final long SPLASH_AFTER = 60 * 60 * 1000L; // away for more than one hour
 
-    private LinearLayout root;
+    private static final int SPLASH_FOR = 1300;
+
+    private LinearLayout root, splash;
     private View top, bottom;
     private WebView web;
     private ValueCallback<Uri[]> picking;
-    private boolean keys, ready;
+    private boolean keys, drawn; // drawn: the page is on the screen
+    private long splashAt;
 
     /** Everything in here is backed up to the owner's Google account. See res/xml/backup.xml. */
     private File data, photos;
@@ -78,7 +87,7 @@ public class MainActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         top = new View(this);
         bottom = new View(this);
-        paint("#06130B", "#06130B"); // until the page says which colours are chosen
+        paint(local.getString("back", "#06130B"), local.getString("card", "#06130B")); // last chosen colours
         root.addView(top, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0));
         root.addView(bottom, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0));
         if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
@@ -92,6 +101,7 @@ public class MainActivity extends Activity {
                 t = bars.top;
                 b = Math.max(bars.bottom, in.getInsets(WindowInsets.Type.ime()).bottom);
                 v.setPadding(bars.left, 0, bars.right, 0);
+                splash.setPadding(bars.left, bars.top, bars.right, bars.bottom + dp(36));
             } else {
                 t = in.getSystemWindowInsetTop();
                 b = in.getSystemWindowInsetBottom();
@@ -105,8 +115,64 @@ public class MainActivity extends Activity {
             }
             return Build.VERSION.SDK_INT >= 30 ? WindowInsets.CONSUMED : in.consumeSystemWindowInsets();
         });
-        setContentView(root);
-        start();
+        makeSplash();
+        FrameLayout all = new FrameLayout(this);
+        all.addView(root);
+        all.addView(splash);
+        setContentView(all);
+        if (due()) {
+            showSplash();
+            all.postOnAnimation(() -> all.post(this::start)); // the splash first, then the page behind it
+        } else {
+            start();
+        }
+    }
+
+    private int dp(int n) {
+        return Math.round(n * getResources().getDisplayMetrics().density);
+    }
+
+    private void makeSplash() {
+        splash = new LinearLayout(this);
+        splash.setOrientation(LinearLayout.VERTICAL);
+        splash.setGravity(Gravity.CENTER);
+        splash.setPadding(0, 0, 0, dp(36));
+        splash.setBackgroundColor(Color.parseColor("#06130B"));
+        splash.setVisibility(View.GONE);
+        splash.setOnClickListener(v -> {
+            if (drawn) hideSplash();
+        });
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.splash);
+        splash.addView(logo, new LinearLayout.LayoutParams(dp(170), dp(170)));
+        TextView name = new TextView(this);
+        name.setText(R.string.app_name);
+        name.setTypeface(getResources().getFont(R.font.title));
+        name.setTextColor(Color.WHITE);
+        name.setTextSize(TypedValue.COMPLEX_UNIT_PX, dp(42));
+        name.setSingleLine();
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.topMargin = dp(24);
+        splash.addView(name, p);
+    }
+
+    private void showSplash() {
+        splash.animate().cancel();
+        splash.setAlpha(1);
+        splash.setVisibility(View.VISIBLE);
+        splashAt = SystemClock.uptimeMillis();
+        if (drawn) splash.postDelayed(this::hideSplash, SPLASH_FOR);
+    }
+
+    private void hideSplash() {
+        if (splash.getVisibility() == View.VISIBLE) splash.animate().alpha(0).setDuration(250).withEndAction(() -> splash.setVisibility(View.GONE));
+    }
+
+    /** The page is on the screen, so the splash may go once it has had its time. */
+    private void opened() {
+        if (drawn) return;
+        drawn = true;
+        splash.postDelayed(this::hideSplash, Math.max(0, splashAt + SPLASH_FOR - SystemClock.uptimeMillis()));
     }
 
     private static void height(View v, int h) {
@@ -127,9 +193,9 @@ public class MainActivity extends Activity {
 
     @SuppressLint("SetJavaScriptEnabled")
     private void start() {
-        ready = false;
+        if (isDestroyed()) return;
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor("#06130B"));
+        web.setBackgroundColor(Color.parseColor(local.getString("back", "#06130B")));
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -148,7 +214,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                ready = true;
+                splash.postDelayed(MainActivity.this::opened, 4000); // in case the page never answers
             }
 
             @Override // if the phone runs short of memory, open the page again instead of crashing
@@ -206,6 +272,10 @@ public class MainActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
+        if (web == null) {
+            moveTaskToBack(true);
+            return;
+        }
         web.evaluateJavascript("window.onBack?onBack():'exit'", r -> {
             if (r == null || r.contains("exit")) moveTaskToBack(true);
         });
@@ -214,8 +284,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
-        // opening cold is handled by the page itself
-        if (ready && due()) run("splash()");
+        if (drawn && due()) showSplash(); // onCreate takes care of a cold start
     }
 
     @Override
@@ -227,8 +296,10 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        root.removeView(web);
-        web.destroy();
+        if (web != null) {
+            root.removeView(web);
+            web.destroy();
+        }
         web = null;
         writer.shutdown();
         super.onDestroy();
@@ -267,14 +338,14 @@ public class MainActivity extends Activity {
             return new File(photos, key.replaceAll("[^a-z0-9]", "") + ".jpg");
         }
 
-        @JavascriptInterface // answers through onDrawn() once the page as it is now is really on the screen
-        public void whenDrawn() {
+        @JavascriptInterface // the page is ready to be seen
+        public void opened() {
             runOnUiThread(() -> {
                 if (web == null) return;
                 web.postVisualStateCallback(1, new WebView.VisualStateCallback() {
                     @Override
                     public void onComplete(long id) {
-                        if (web != null) web.postOnAnimation(() -> run("window.onDrawn&&onDrawn()"));
+                        splash.postOnAnimation(MainActivity.this::opened);
                     }
                 });
             });
@@ -384,12 +455,8 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void colors(String back, String card) {
+            local.edit().putString("back", back).putString("card", card).apply();
             runOnUiThread(() -> paint(back, card));
-        }
-
-        @JavascriptInterface
-        public boolean showSplash() {
-            return due();
         }
 
         @JavascriptInterface

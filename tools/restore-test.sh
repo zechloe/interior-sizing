@@ -72,3 +72,8 @@ pip install -q websocket-client
 adb logcat -c
 python3 tools/drive.py || { adb logcat -d | grep -iE "interiorsizing|ActivityManager|ActivityTaskManager|crash|died" | tail -80; exit 1; }
 adb logcat -d | grep -E "FATAL|died" | grep interiorsizing && exit 1 || true
+# back within the hour: no splash. Back after two hours: the splash, then the same screen
+adb shell input keyevent HOME; sleep 2; adb shell am start -n $A/.MainActivity; snap 10-back-soon 0.4
+adb shell input keyevent HOME; sleep 2; adb root; sleep 4
+adb shell "date @\$(( \$(date +%s) + 7200 ))"
+adb shell am start -n $A/.MainActivity; snap 11-back-late 0.4; snap 12-after 3

@@ -10,7 +10,7 @@ s = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
 s = re.sub(r"/\*<sample>\*/.*?/\*</sample>\*/", "", s, flags=re.S)
 s = re.sub(r"/\*<app>(.*?)</app>\*/", r"\1", s, flags=re.S)
 s, n = re.subn(r'<meta name="[a-z]*:search"[^>]*>\n?', "", s); assert n == 1
-s = s.replace('<div id="splash"></div>', '<div id="splash" class="off"></div>')
+s = s.replace('<div id="splash"></div>', "")  # the app draws its own splash
 
 def face(name, weight, file):
     b = base64.b64encode((here / "fonts" / file).read_bytes()).decode()
