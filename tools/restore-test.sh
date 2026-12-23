@@ -6,7 +6,7 @@ APK=app/build/outputs/apk/debug/app-debug.apk
 mkdir -p screens
 which ffmpeg || sudo apt-get install -y -q ffmpeg >/dev/null 2>&1
 # small copies of the screenshots go in the log, so they can be looked at from there
-show() { set +x; pip install -q pillow >/dev/null 2>&1 || true; python3 tools/show.py || true; }
+show() { set +x; adb logcat -d -b crash | tail -40; pip install -q pillow >/dev/null 2>&1 || true; python3 tools/show.py || true; }
 trap show EXIT
 snap() { sleep "${2:-6}"; adb exec-out screencap -p > "screens/$1.png"; }
 file() { adb exec-out run-as $A cat "files/data/$1"; }
