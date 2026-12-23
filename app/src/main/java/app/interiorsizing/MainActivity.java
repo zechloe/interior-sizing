@@ -267,6 +267,19 @@ public class MainActivity extends Activity {
             return new File(photos, key.replaceAll("[^a-z0-9]", "") + ".jpg");
         }
 
+        @JavascriptInterface // answers through onDrawn() once the page as it is now is really on the screen
+        public void whenDrawn() {
+            runOnUiThread(() -> {
+                if (web == null) return;
+                web.postVisualStateCallback(1, new WebView.VisualStateCallback() {
+                    @Override
+                    public void onComplete(long id) {
+                        if (web != null) web.postOnAnimation(() -> run("window.onDrawn&&onDrawn()"));
+                    }
+                });
+            });
+        }
+
         @JavascriptInterface
         public String load() {
             String s = waiting.get();

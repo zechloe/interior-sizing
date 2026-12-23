@@ -15,10 +15,10 @@ adb shell am start -W -n $A/.MainActivity
 # the first open, over and over: the splash, then Home with nothing missing
 for r in 1 2 3; do
   adb shell am force-stop $A; adb shell pm clear $A; adb logcat -c
-  adb shell screenrecord --time-limit 7 --size 540x1200 /sdcard/open$r.mp4 & sleep 1.5
+  adb shell screenrecord --time-limit 11 --size 540x1200 /sdcard/open$r.mp4 & sleep 1.5
   adb shell am start -W -n $A/.MainActivity | grep TotalTime
   wait; adb pull /sdcard/open$r.mp4 open$r.mp4
-  ffmpeg -loglevel error -i open$r.mp4 -vf "fps=5,scale=150:-1,tile=18x2" -frames:v 1 -y screens/1-open$r.png
+  ffmpeg -loglevel error -i open$r.mp4 -vf "fps=3,scale=130:-1,tile=20x2" -frames:v 1 -y screens/1-open$r.png
   adb logcat -d | grep -iE "T fonts|T off|T frame|tile memory|cr_|interiorsiz.*skipped" | tail -8 || true
 done
 adb shell dumpsys package com.android.webview com.google.android.webview | grep -m2 versionName || true
