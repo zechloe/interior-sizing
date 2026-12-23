@@ -5,5 +5,3 @@ An Android app for interior designers. It suggests furniture, lighting, curtain 
 The app is one page, `app/src/main/assets/index.html`, shown by a small Android app. `tools/page.py` makes that page.
 
 Sizes are general guidance. Confirm them with the spec sheet and local code.
-
-See [NOTICE.md](NOTICE.md) for the fonts it uses.

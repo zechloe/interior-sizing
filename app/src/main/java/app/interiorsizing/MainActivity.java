@@ -10,6 +10,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
@@ -87,7 +88,7 @@ public class MainActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         top = new View(this);
         bottom = new View(this);
-        paint(local.getString("back", "#06130B"), local.getString("card", "#06130B")); // last chosen colours
+        paint(local.getString("back", "#0D0D0D"), local.getString("card", "#0D0D0D")); // last chosen colours
         root.addView(top, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0));
         root.addView(bottom, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0));
         if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
@@ -137,7 +138,7 @@ public class MainActivity extends Activity {
         splash.setOrientation(LinearLayout.VERTICAL);
         splash.setGravity(Gravity.CENTER);
         splash.setPadding(0, 0, 0, dp(36));
-        splash.setBackgroundColor(Color.parseColor("#06130B"));
+        splash.setBackgroundColor(Color.parseColor("#0D0D0D"));
         splash.setVisibility(View.GONE);
         splash.setOnClickListener(v -> {
             if (drawn) hideSplash();
@@ -147,9 +148,9 @@ public class MainActivity extends Activity {
         splash.addView(logo, new LinearLayout.LayoutParams(dp(170), dp(170)));
         TextView name = new TextView(this);
         name.setText(R.string.app_name);
-        name.setTypeface(getResources().getFont(R.font.title));
+        name.setTypeface(Typeface.create(Typeface.DEFAULT, 800, false)); // the phone's own font
         name.setTextColor(Color.WHITE);
-        name.setTextSize(TypedValue.COMPLEX_UNIT_PX, dp(42));
+        name.setTextSize(TypedValue.COMPLEX_UNIT_PX, dp(34));
         name.setSingleLine();
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         p.topMargin = dp(24);
@@ -195,7 +196,7 @@ public class MainActivity extends Activity {
     private void start() {
         if (isDestroyed()) return;
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor(local.getString("back", "#06130B")));
+        web.setBackgroundColor(Color.parseColor(local.getString("back", "#0D0D0D")));
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);

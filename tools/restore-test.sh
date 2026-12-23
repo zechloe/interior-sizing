@@ -8,6 +8,10 @@ which ffmpeg || sudo apt-get install -y -q ffmpeg >/dev/null 2>&1
 # small copies of the screenshots go in the log, so they can be looked at from there
 show() { set +x; adb logcat -d -b crash | tail -40; pip install -q pillow >/dev/null 2>&1 || true; python3 tools/show.py || true; }
 trap show EXIT
+# updating from the released 1.0.0 keeps everything
+printf '/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/yQALCAABAAEBAREA/8wABgAQEAX/2gAIAQEAAD8A0s8g/9k=' | base64 -d > photo.jpg
+pip install -q websocket-client
+python3 tools/upgrade-test.py old.apk "$APK"
 snap() { sleep "${2:-6}"; adb exec-out screencap -p > "screens/$1.png"; }
 file() { adb exec-out run-as $A cat "files/data/$1"; }
 adb install "$APK"
@@ -24,9 +28,8 @@ done
 adb shell dumpsys package com.android.webview com.google.android.webview | grep -m2 versionName || true
 adb shell am force-stop $A
 # made-up saved data, with one photo
-printf '/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/yQALCAABAAEBAREA/8wABgAQEAX/2gAIAQEAAD8A0s8g/9k=' | base64 -d > photo.jpg
 cat > state.json <<'J'
-{"ver":4,"unit":"ft","also":"in","fav":["sofa","item-dry"],"fn":{"sofa":"Room Name"},"nt":[{"id":"n1","t":"Title","g":"Client Name","b":"Note text","u":1766000000000,"p":[{"k":"photoone","w":1,"h":1,"z":160}]}],"sites":[{"id":"s1","t":"Client Name","u":1766000000000,"c":{"0.1":1},"x":["My item"]}],"ow":[{"id":"o1","k":"a","a":"XYZ","m":"Meaning","d":"","t":"G"}],"own":[{"id":"own1","own":1,"n":"My Entry","g":"Seating","w":30,"d":30,"h":30}],"r":{"wk":32},"bgc":"S","cdc":"C","fl":{"b":{},"m":{"c":108,"d":80},"s":{}}}
+{"ver":5,"unit":"ft","also":"in","fav":["sofa","item-dry"],"fn":{"sofa":"Room Name"},"nt":[{"id":"n1","t":"Title","g":"Client Name","b":"Note text","u":1766000000000,"p":[{"k":"photoone","w":1,"h":1,"z":160}]}],"sites":[{"id":"s1","t":"Client Name","u":1766000000000,"c":{"0.1":1},"x":["My item"]}],"ow":[{"id":"o1","k":"a","a":"XYZ","m":"Meaning","d":"","t":"G"}],"own":[{"id":"own1","own":1,"n":"My Entry","g":"Seating","w":30,"d":30,"h":30}],"r":{"wk":32},"bgc":"S","cdc":"C","fl":{"b":{},"m":{"c":108,"d":80},"s":{}}}
 J
 adb push state.json /data/local/tmp/state.json; adb push photo.jpg /data/local/tmp/photo.jpg
 adb shell "run-as $A mkdir -p files/data/photos"
@@ -68,7 +71,6 @@ adb shell dumpsys activity activities | grep -E "ResumedActivity|topResumed" || 
 adb logcat -d | grep -iE "interiorsizing|am_|crash|died|chromium|WindowManager: .*finish|ANR" | grep -v "SHOT" | tail -60
 file state.json | grep -q '"q":"window"'
 adb shell pidof $A
-pip install -q websocket-client
 adb logcat -c
 python3 tools/drive.py || { adb logcat -d | grep -iE "interiorsizing|ActivityManager|ActivityTaskManager|crash|died" | tail -80; exit 1; }
 adb logcat -d | grep -E "FATAL|died" | grep interiorsizing && exit 1 || true
