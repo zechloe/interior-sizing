@@ -1,0 +1,10 @@
+<resources>
+    <color name="deep_green">#06130B</color>
+    <color name="beige">#F2EBE2</color>
+    <style name="App" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/deep_green</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:colorAccent">#A8835F</item>
+    </style>
+</resources>

@@ -1,0 +1,392 @@
+package app.interiorsizing;
+
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.ContentValues;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.Insets;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.util.AtomicFile;
+import android.util.Base64;
+import android.view.HapticFeedbackConstants;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.LinearLayout;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+
+/** Shows the page in assets/index.html and gives it saving, photos, copying, files and the back button. */
+public class MainActivity extends Activity {
+    private static final int PICK_PHOTOS = 1;
+    private static final long SPLASH_AFTER = 60 * 60 * 1000L; // away for more than one hour
+
+    private LinearLayout root;
+    private View top, bottom;
+    private WebView web;
+    private ValueCallback<Uri[]> picking;
+    private boolean keys, ready;
+
+    /** Everything in here is backed up to the owner's Google account. See res/xml/backup.xml. */
+    private File data, photos;
+    private AtomicFile state;
+    private SharedPreferences local; // not backed up
+    private final ExecutorService writer = Executors.newSingleThreadExecutor();
+    private final AtomicReference<String> waiting = new AtomicReference<>();
+
+    @Override
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        data = new File(getFilesDir(), "data");
+        photos = new File(data, "photos");
+        photos.mkdirs();
+        state = new AtomicFile(new File(data, "state.json"));
+        local = getSharedPreferences("local", Context.MODE_PRIVATE);
+
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        top = new View(this);
+        bottom = new View(this);
+        paint("#06130B", "#2B3B2C");
+        root.addView(top, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0));
+        root.addView(bottom, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0));
+        if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
+        // keep the page clear of the status bar, the Android buttons and the keyboard
+        root.setOnApplyWindowInsetsListener((v, in) -> {
+            int t, b;
+            boolean open;
+            if (Build.VERSION.SDK_INT >= 30) {
+                Insets bars = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                open = in.isVisible(WindowInsets.Type.ime());
+                t = bars.top;
+                b = Math.max(bars.bottom, in.getInsets(WindowInsets.Type.ime()).bottom);
+                v.setPadding(bars.left, 0, bars.right, 0);
+            } else {
+                t = in.getSystemWindowInsetTop();
+                b = in.getSystemWindowInsetBottom();
+                open = b > 160 * getResources().getDisplayMetrics().density;
+            }
+            height(top, t);
+            height(bottom, b);
+            if (open != keys) {
+                keys = open;
+                run("window.onKeys&&onKeys(" + open + ")");
+            }
+            return Build.VERSION.SDK_INT >= 30 ? WindowInsets.CONSUMED : in.consumeSystemWindowInsets();
+        });
+        setContentView(root);
+        start();
+    }
+
+    private static void height(View v, int h) {
+        if (v.getLayoutParams().height == h) return;
+        v.getLayoutParams().height = h;
+        v.requestLayout();
+    }
+
+    private void paint(String back, String card) {
+        root.setBackgroundColor(Color.parseColor(back));
+        top.setBackgroundColor(Color.parseColor(back));
+        bottom.setBackgroundColor(Color.parseColor(card));
+    }
+
+    private void run(String js) {
+        if (web != null) web.evaluateJavascript(js, null);
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private void start() {
+        ready = false;
+        web = new WebView(this);
+        web.setBackgroundColor(Color.parseColor("#06130B"));
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setTextZoom(100);
+        web.addJavascriptInterface(new Bridge(), "IS");
+        web.setWebViewClient(new WebViewClient() {
+            @Override // source links open in the phone's browser
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest r) {
+                if ("file".equals(r.getUrl().getScheme())) return false;
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl()));
+                } catch (ActivityNotFoundException ignored) {
+                }
+                return true;
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                ready = true;
+            }
+
+            @Override // if the phone runs short of memory, open the page again instead of crashing
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                root.removeView(view);
+                view.destroy();
+                start();
+                return true;
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> done, FileChooserParams params) {
+                if (picking != null) picking.onReceiveValue(null);
+                picking = done;
+                Intent i;
+                if (Build.VERSION.SDK_INT >= 33) {
+                    i = new Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*")
+                            .putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, Math.min(20, MediaStore.getPickImagesMaxLimit()));
+                } else {
+                    i = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
+                            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                }
+                try {
+                    startActivityForResult(i, PICK_PHOTOS);
+                } catch (ActivityNotFoundException e) {
+                    picking = null;
+                    return false;
+                }
+                return true;
+            }
+        });
+        root.addView(web, 1, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        web.loadUrl("file:///android_asset/index.html");
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent i) {
+        super.onActivityResult(request, result, i);
+        if (request != PICK_PHOTOS || picking == null) return;
+        Uri[] list = null;
+        if (result == RESULT_OK && i != null) {
+            ClipData c = i.getClipData();
+            if (c != null) {
+                list = new Uri[c.getItemCount()];
+                for (int n = 0; n < list.length; n++) list[n] = c.getItemAt(n).getUri();
+            } else if (i.getData() != null) {
+                list = new Uri[]{i.getData()};
+            }
+        }
+        picking.onReceiveValue(list);
+        picking = null;
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        web.evaluateJavascript("window.onBack?onBack():'exit'", r -> {
+            if (r == null || r.contains("exit")) moveTaskToBack(true);
+        });
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        // opening cold is handled by the page itself
+        if (ready && due()) run("splash()");
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        local.edit().putLong("left", System.currentTimeMillis()).commit();
+        finishSaving();
+    }
+
+    @Override
+    protected void onDestroy() {
+        root.removeView(web);
+        web.destroy();
+        web = null;
+        writer.shutdown();
+        super.onDestroy();
+    }
+
+    private boolean due() {
+        long left = local.getLong("left", 0), now = System.currentTimeMillis();
+        return left == 0 || now < left || now - left > SPLASH_AFTER;
+    }
+
+    private synchronized void writeState() {
+        String s = waiting.getAndSet(null);
+        if (s == null) return;
+        FileOutputStream o = null;
+        try {
+            o = state.startWrite();
+            o.write(s.getBytes(StandardCharsets.UTF_8));
+            state.finishWrite(o);
+        } catch (IOException e) {
+            if (o != null) state.failWrite(o);
+            waiting.compareAndSet(null, s);
+        }
+    }
+
+    /** Wait for anything still being written before the phone may close the app. */
+    private void finishSaving() {
+        try {
+            writer.submit(this::writeState).get(2, TimeUnit.SECONDS);
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** What the page can ask the phone to do. */
+    private class Bridge {
+        private File photoFile(String key) {
+            return new File(photos, key.replaceAll("[^a-z0-9]", "") + ".jpg");
+        }
+
+        @JavascriptInterface
+        public String load() {
+            String s = waiting.get();
+            if (s != null) return s;
+            try {
+                return new String(state.readFully(), StandardCharsets.UTF_8);
+            } catch (IOException e) {
+                return null;
+            }
+        }
+
+        @JavascriptInterface
+        public void save(String s) {
+            waiting.set(s);
+            try {
+                writer.execute(MainActivity.this::writeState);
+            } catch (RuntimeException closing) {
+                writeState();
+            }
+        }
+
+        /** The saved file could not be read. Keep it, so nothing is lost. */
+        @JavascriptInterface
+        public void broken() {
+            state.getBaseFile().renameTo(new File(getFilesDir(), "state-" + System.currentTimeMillis() + ".json"));
+        }
+
+        @JavascriptInterface
+        public String photo(String key) {
+            try {
+                return Base64.encodeToString(new AtomicFile(photoFile(key)).readFully(), Base64.NO_WRAP);
+            } catch (IOException e) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public boolean putPhoto(String key, String base64) {
+            AtomicFile f = new AtomicFile(photoFile(key));
+            FileOutputStream o = null;
+            try {
+                o = f.startWrite();
+                o.write(Base64.decode(base64, Base64.DEFAULT));
+                f.finishWrite(o);
+                return true;
+            } catch (IOException | IllegalArgumentException e) {
+                if (o != null) f.failWrite(o);
+                return false;
+            }
+        }
+
+        /** Removes photo files that no note uses any more. */
+        @JavascriptInterface
+        public void tidy(String keep) {
+            Set<String> names = new HashSet<>();
+            try {
+                JSONArray a = new JSONArray(keep);
+                for (int i = 0; i < a.length(); i++) names.add(photoFile(a.getString(i)).getName());
+            } catch (JSONException e) {
+                return;
+            }
+            File[] all = photos.listFiles();
+            if (all != null) for (File f : all) if (!names.contains(f.getName())) f.delete();
+        }
+
+        /** True when the page should confirm it. Newer phones show their own message. */
+        @JavascriptInterface
+        public boolean copy(String text) {
+            runOnUiThread(() -> ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE))
+                    .setPrimaryClip(ClipData.newPlainText("Interior Sizing", text)));
+            return Build.VERSION.SDK_INT < 33;
+        }
+
+        @JavascriptInterface
+        public boolean saveFile(String name, String type, String base64) {
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+            v.put(MediaStore.MediaColumns.MIME_TYPE, type);
+            v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+            v.put(MediaStore.MediaColumns.IS_PENDING, 1);
+            Uri u = null;
+            try {
+                u = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                if (u == null) return false;
+                try (OutputStream o = getContentResolver().openOutputStream(u)) {
+                    o.write(Base64.decode(base64, Base64.DEFAULT));
+                }
+                v.clear();
+                v.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                getContentResolver().update(u, v, null, null);
+                return true;
+            } catch (Exception e) {
+                if (u != null) getContentResolver().delete(u, null, null);
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void tap() {
+            runOnUiThread(() -> root.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS));
+        }
+
+        @JavascriptInterface
+        public void colors(String back, String card) {
+            runOnUiThread(() -> paint(back, card));
+        }
+
+        @JavascriptInterface
+        public boolean showSplash() {
+            return due();
+        }
+
+        @JavascriptInterface
+        public String version() {
+            try {
+                android.content.pm.PackageInfo p = getPackageManager().getPackageInfo(getPackageName(), 0);
+                return "Version " + p.versionName + " (Build " + p.getLongVersionCode() + ")";
+            } catch (Exception e) {
+                return "";
+            }
+        }
+    }
+}

@@ -1,0 +1,57 @@
+#!/bin/bash
+# Runs on an emulator. Made-up data only.
+set -euxo pipefail
+A=app.interiorsizing
+APK=app/build/outputs/apk/debug/app-debug.apk
+mkdir -p screens
+snap() { sleep "${2:-6}"; adb exec-out screencap -p > "screens/$1.png"; }
+file() { adb exec-out run-as $A cat "files/data/$1"; }
+adb install "$APK"
+adb shell am start -W -n $A/.MainActivity
+snap 1-first-open 1
+sleep 8
+adb shell am force-stop $A
+# made-up saved data, with one photo
+printf '/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/yQALCAABAAEBAREA/8wABgAQEAX/2gAIAQEAAD8A0s8g/9k=' | base64 -d > photo.jpg
+cat > state.json <<'J'
+{"ver":4,"unit":"ft","also":"in","fav":["sofa","item-dry"],"fn":{"sofa":"Room Name"},"nt":[{"id":"n1","t":"Title","g":"Client Name","b":"Note text","u":1766000000000,"p":[{"k":"photoone","w":1,"h":1,"z":160}]}],"sites":[{"id":"s1","t":"Client Name","u":1766000000000,"c":{"0.1":1},"x":["My item"]}],"ow":[{"id":"o1","k":"a","a":"XYZ","m":"Meaning","d":"","t":"G"}],"own":[{"id":"own1","own":1,"n":"My Entry","g":"Seating","w":30,"d":30,"h":30}],"r":{"wk":32},"bgc":"S","cdc":"C","fl":{"b":{},"m":{"c":108,"d":80},"s":{}}}
+J
+adb push state.json /data/local/tmp/state.json; adb push photo.jpg /data/local/tmp/photo.jpg
+adb shell "run-as $A mkdir -p files/data/photos"
+adb shell "cat /data/local/tmp/state.json | run-as $A sh -c 'cat > files/data/state.json'"
+adb shell "cat /data/local/tmp/photo.jpg | run-as $A sh -c 'cat > files/data/photos/photoone.jpg'"
+adb shell am start -W -n $A/.MainActivity
+snap 2-with-data 10
+adb shell input keyevent HOME; sleep 3
+file state.json > before.json; file photos/photoone.jpg > before.jpg
+cmp photo.jpg before.jpg
+# back up, remove, install again
+adb shell bmgr enable true
+adb shell bmgr transport com.android.localtransport/.LocalTransport
+adb shell settings put secure backup_local_transport_parameters 'is_encrypted=true'
+adb shell bmgr backupnow $A | tee backup.txt
+grep -q "Package $A with result: Success" backup.txt
+adb uninstall $A
+adb install "$APK"
+sleep 8
+file state.json > after.json; file photos/photoone.jpg > after.jpg
+cmp before.json after.json
+cmp before.jpg after.jpg
+adb shell am start -W -n $A/.MainActivity
+snap 3-restored 10
+file state.json > opened.json
+python3 - <<'P'
+import json
+a, b = json.load(open('before.json')), json.load(open('opened.json'))
+for k in ('fav', 'fn', 'nt', 'sites', 'ow', 'own', 'r', 'bgc', 'cdc', 'fl', 'unit', 'also'):
+    assert a[k] == b[k], k
+assert b['nt'][0]['g'] == 'Client Name' and b['fl']['m']['c'] == 108
+print('Everything came back')
+P
+# type in a box, to see the keyboard and that typing is saved
+adb shell input tap 540 360; sleep 3
+adb shell input text window
+snap 4-keyboard 4
+file state.json | grep -q '"q":"window"'
+adb logcat -d -s chromium:E AndroidRuntime:E | tee log.txt
+! grep -q "FATAL EXCEPTION" log.txt
