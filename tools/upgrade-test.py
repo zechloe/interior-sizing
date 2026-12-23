@@ -54,7 +54,7 @@ sh("run-as %s mkdir -p files/data/photos" % A)
 put("old-state.json", "state.json")
 put("photo.jpg", "photos/photoone.jpg")
 ws = open_app()
-assert js(ws, "NA.version()").startswith("1.0.0")
+assert js(ws, "NA.version()").startswith("Version 1.0.0 ")
 js(ws, "save()")  # 1.0.0 writes the file in its own words
 time.sleep(2)
 before = json.loads(read("state.json"))
@@ -62,7 +62,7 @@ sh("am force-stop " + A)
 
 adb("install", "-r", new_apk)  # the update, over the top
 ws = open_app()
-assert js(ws, "NA.version()").startswith("1.1.0")
+assert js(ws, "NA.version()").startswith("Version 1.1.0 ")
 assert js(ws, "(async()=>{const i=new Image();i.src=S.nt[0].p[0].d;await i.decode();return i.naturalWidth})()") > 0
 js(ws, "save()")
 time.sleep(2)
