@@ -38,13 +38,14 @@ def put(local, name):
     adb("push", local, "/data/local/tmp/put")
     sh("cat /data/local/tmp/put | run-as %s sh -c 'cat > files/data/%s'" % (A, name))
 
-state = {"ver": 4 if first else 5, "unit": "ft", "also": "in", "fav": ["sofa", "item-dry", "item-mpe"], "fn": {"sofa": "Room Name"},
+six = old_v == "1.2.0"  # already has the colour choices of today
+state = {"ver": 4 if first else 6 if six else 5, "unit": "ft", "also": "in", "fav": ["sofa", "item-dry", "item-mpe"], "fn": {"sofa": "Room Name"},
          "nt": [{"id": "n1", "t": "Title", "g": "Client Name", "b": "Note text", "u": 1766000000000, "p": [{"k": "photoone", "w": 1, "h": 1, "z": 160}]}],
          "sites": [{"id": "s1", "t": "Client Name", "u": 1766000000000, "c": {"0.1": 1}, "x": ["My item"]}],
          "ow": [{"id": "o1", "k": "a", "a": "XYZ", "m": "Meaning", "d": "", "t": "G"}],
          "own": [{"id": "own1", "own": 1, "n": "My Entry", "g": "Seating", "w": 30, "d": 30, "h": 30}],
          "r": {"wk": 32}, "my": {"mpes2": 28, "clcs7": 11, "mvas0": 64}, "notes": {"mpe": "My note"}, "v": {"kW": 96, "kH": 96}, "o": {"kt": "s"},
-         "bgc": "S", "cdc": "C", "fl": {"b": {}, "m": {"c": 108, "d": 80}, "s": {}}}
+         **({"bgc": "plum", "cdc": "berry", "mbc": "butter", "abc": "lilac"} if six else {"bgc": "S", "cdc": "C"}), "fl": {"b": {}, "m": {"c": 108, "d": 80}, "s": {}}}
 open("old-state.json", "w").write(json.dumps(state))
 photo = open("photo.jpg", "rb").read()
 
@@ -71,7 +72,8 @@ after = json.loads(read("state.json"))
 lost = [k for k in before if k not in ("ver", "bgc", "cdc") and before[k] != after.get(k)]
 assert not lost, lost
 # the S and C colours are no longer choices, so they switch to the default
-assert [after[k] for k in ("ver", "bgc", "cdc", "mbc", "abc")] == [6, "black", "gray", "stone", "cream"], after
+assert [after[k] for k in ("ver", "bgc", "cdc", "mbc", "abc")] == [6, *(["plum", "berry", "butter", "lilac"] if six else ["black", "gray", "stone", "cream"])], after
+assert after["pl"] == [] and js(ws, "S.px.l") == "col"  # the new parts start empty
 assert read("photos/photoone.jpg") == photo
 for k, v in state.items():
     if k not in ("ver", "bgc", "cdc", "v", "o", "fl"):

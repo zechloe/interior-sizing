@@ -46,7 +46,32 @@ sh("input keyevent BACK"); time.sleep(1); print("back:", js("route()"))
 go("appear"); shot("6b-appearance")
 tap('[data-pal="Fig and Honey"]'); assert js("[S.bgc,S.cdc,S.mbc,S.abc].join()") == "plum,plum,butter,lilac"; shot("6c-fig")
 tap('[data-pal="Plain and Quiet"]'); assert js("[S.bgc,S.cdc,S.mbc,S.abc].join()") == "black,gray,stone,cream"
-go("outlet"); shot("7-outlet"); go("conv"); shot("8-converter"); go("note-n1"); shot("9-note")
+# Colours: pick from a made-up image, add to the palette, change one on the wheel, type a code, save, export
+go("pick"); js("S.ct='p';draw()")
+js("(async()=>{const c=document.createElement('canvas');c.width=300;c.height=400;const g=c.getContext('2d');g.fillStyle='#8A9A7B';g.fillRect(0,0,300,400);g.fillStyle='#C46A4F';g.fillRect(0,200,300,200);await cpLoad(await new Promise(k=>c.toBlob(k,'image/png')))})()"); time.sleep(1)
+x, y, _ = box("#cpc"); h = js("document.querySelector('#cpc').getBoundingClientRect().height*devicePixelRatio")
+sh("input tap %d %d" % (x, y + top - h / 4)); time.sleep(.6); assert js("document.querySelector('#cpr').dataset.copy") == "#8A9A7B"
+sh("input tap %d %d" % (x, y + top + h / 4)); time.sleep(.6); assert js("CP.rc.map(q=>q.hex).join()") == "#C46A4F,#8A9A7B"; shot("6d-picker")
+tap('[data-rc="1"]'); tap("#cpadd"); assert js("S.ct") == "g" and js("S.cl[0].join()") == "#8A9A7B,1", js("JSON.stringify(S.cl)")
+time.sleep(2); tap("#plm"); shot("6e-menu"); tap('[data-mi="4"]'); assert js("S.cm") == "comp"
+tap("#plgen"); assert js("S.cl[0][0]") == "#8A9A7B"; shot("6f-palette")
+tap('[data-pled="1"]'); tap("#plv"); shot("6g-wheel"); tap("#plx"); time.sleep(1); shot("6h-typing"); sh("input text C46A4F"); sh("input keyevent ENTER"); time.sleep(1.2)
+assert js("S.cl[1].join()") == "#C46A4F,1", js("JSON.stringify(S.cl)")
+js("S.pl=[];S.cp='';S.pn=0;draw()"); tap("#plsave"); time.sleep(1); tap("#plnok"); time.sleep(1); assert js("S.pl.map(p=>p.n).join()") == "Palette 1"
+time.sleep(2); tap("#plout"); shot("6i-export"); tap("#plpng"); time.sleep(2); f = sh("ls -l /sdcard/Download"); print(f); assert "Palette 1.png" in f
+time.sleep(1); tap("#plmine"); assert js("route()") == "pals"; shot("6j-my-palettes")
+# the tabs remember their page
+tap('#nav [data-go="library"]'); tap('#nav [data-go="home"]'); assert js("route()") == "pals"
+sh("input keyevent BACK"); time.sleep(.8); assert js("route()") == "pick"; tap('#nav [data-go="home"]'); assert js("route()") == "home"
+# Edit Home: hold a card, drag it down, save
+js("S.ho=[];S.hd=[];draw()"); tap("#hedit"); x, y, _ = box('[data-hc="conv"]'); y += top
+sh("input motionevent DOWN %d %d" % (x, y)); time.sleep(.6)
+for k in range(1, 9):
+    sh("input motionevent MOVE %d %d" % (x, y + k * 60))
+shot("6k-drag"); sh("input motionevent UP %d %d" % (x, y + 480)); time.sleep(1); o = js("HE.join()"); print("dragged", o); assert js("HE.indexOf('conv')") > 1
+sh("input keyevent BACK"); time.sleep(.8); assert js("!!document.querySelector('#hyes')"); tap("#hyes"); assert js("homeIds().join()") == o; shot("6l-home")
+sh("input swipe 540 1600 540 900 300"); time.sleep(1); assert js("document.querySelector('#view').scrollTop") > 0
+js("S.ho=[];S.hd=[];draw()"); go("outlet"); shot("7-outlet"); go("conv"); shot("8-converter"); go("note-n1"); shot("9-note")
 for k in ("pdf", "docx", "txt"):
     js("exportNotes(%r,'n1')" % k); time.sleep(1)
 shot("9b-exported"); f = sh("ls -l /sdcard/Download"); print(f); assert f.count("Title.") == 3

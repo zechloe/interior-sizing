@@ -15,6 +15,7 @@ NEW=$(sed -n 's/.*versionName "\(.*\)"/\1/p' app/build.gradle)
 python3 tools/upgrade-test.py old-1.0.0.apk "$APK" 1.0.0 "$NEW"
 python3 tools/upgrade-test.py old-1.1.0.apk "$APK" 1.1.0 "$NEW"
 python3 tools/upgrade-test.py old-1.1.1.apk "$APK" 1.1.1 "$NEW"
+python3 tools/upgrade-test.py old-1.2.0.apk "$APK" 1.2.0 "$NEW"
 snap() { sleep "${2:-6}"; adb exec-out screencap -p > "screens/$1.png"; }
 file() { adb exec-out run-as $A cat "files/data/$1"; }
 adb install "$APK"
@@ -32,7 +33,7 @@ adb shell dumpsys package com.android.webview com.google.android.webview | grep 
 adb shell am force-stop $A
 # made-up saved data, with one photo
 cat > state.json <<'J'
-{"ver":6,"unit":"ft","also":"in","fav":["sofa","item-dry"],"fn":{"sofa":"Room Name"},"nt":[{"id":"n1","t":"Title","g":"Client Name","b":"Note text","u":1766000000000,"p":[{"k":"photoone","w":1,"h":1,"z":160}]}],"sites":[{"id":"s1","t":"Client Name","u":1766000000000,"c":{"0.1":1},"x":["My item"]}],"ow":[{"id":"o1","k":"a","a":"XYZ","m":"Meaning","d":"","t":"G"}],"own":[{"id":"own1","own":1,"n":"My Entry","g":"Seating","w":30,"d":30,"h":30}],"r":{"wk":32},"bgc":"plum","cdc":"berry","mbc":"butter","abc":"lilac","fl":{"b":{},"m":{"c":108,"d":80},"s":{}}}
+{"ver":6,"unit":"ft","also":"in","fav":["sofa","item-dry"],"fn":{"sofa":"Room Name"},"nt":[{"id":"n1","t":"Title","g":"Client Name","b":"Note text","u":1766000000000,"p":[{"k":"photoone","w":1,"h":1,"z":160}]}],"sites":[{"id":"s1","t":"Client Name","u":1766000000000,"c":{"0.1":1},"x":["My item"]}],"ow":[{"id":"o1","k":"a","a":"XYZ","m":"Meaning","d":"","t":"G"}],"own":[{"id":"own1","own":1,"n":"My Entry","g":"Seating","w":30,"d":30,"h":30}],"r":{"wk":32},"bgc":"plum","cdc":"berry","mbc":"butter","abc":"lilac","ho":["conv","sizeit"],"hd":["abbr"],"cl":[["#8A9A7B",1],["#C46A4F",0]],"cp":"p1","pn":1,"pl":[{"id":"p1","n":"Palette 1","c":[["#8A9A7B",1],["#C46A4F",0]],"u":1766000000000}],"fl":{"b":{},"m":{"c":108,"d":80},"s":{}}}
 J
 adb push state.json /data/local/tmp/state.json; adb push photo.jpg /data/local/tmp/photo.jpg
 adb shell "run-as $A mkdir -p files/data/photos"
@@ -61,7 +62,7 @@ file state.json > opened.json
 python3 - <<'P'
 import json
 a, b = json.load(open('before.json')), json.load(open('opened.json'))
-for k in ('fav', 'fn', 'nt', 'sites', 'ow', 'own', 'r', 'bgc', 'cdc', 'mbc', 'abc', 'fl', 'unit', 'also'):
+for k in ('fav', 'fn', 'nt', 'sites', 'ow', 'own', 'r', 'bgc', 'cdc', 'mbc', 'abc', 'ho', 'hd', 'cl', 'cp', 'pn', 'pl', 'fl', 'unit', 'also'):
     assert a[k] == b[k], k
 assert b['nt'][0]['g'] == 'Client Name' and b['fl']['m']['c'] == 108
 print('Everything came back')

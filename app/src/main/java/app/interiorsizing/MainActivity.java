@@ -232,12 +232,13 @@ public class MainActivity extends Activity {
                 if (picking != null) picking.onReceiveValue(null);
                 picking = done;
                 Intent i;
+                boolean several = params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE; // Notes takes several, Colours takes one
                 if (Build.VERSION.SDK_INT >= 33) {
-                    i = new Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*")
-                            .putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, Math.min(20, MediaStore.getPickImagesMaxLimit()));
+                    i = new Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*");
+                    if (several) i.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, Math.min(20, MediaStore.getPickImagesMaxLimit()));
                 } else {
                     i = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
-                            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, several);
                 }
                 try {
                     startActivityForResult(i, PICK_PHOTOS);
