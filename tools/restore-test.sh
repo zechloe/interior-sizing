@@ -78,7 +78,8 @@ file state.json | grep -q '"q":"window"'
 adb shell pidof $A
 adb logcat -c
 python3 tools/drive.py || { adb logcat -d | grep -iE "interiorsizing|ActivityManager|ActivityTaskManager|crash|died" | tail -80; exit 1; }
-adb logcat -d | grep -E "FATAL|died" | grep interiorsizing && exit 1 || true
+# drive.py closes the app completely on purpose, which the phone also logs as "app died, no saved state"
+adb logcat -d | grep -E "FATAL|died" | grep -v "app died, no saved state" | grep interiorsizing && exit 1 || true
 # back within the hour: no splash. Back after two hours: the splash, then the same screen
 adb shell input keyevent HOME; sleep 2; adb shell am start -n $A/.MainActivity; snap 10-back-soon 0.4
 adb shell input keyevent HOME; sleep 2; adb root; sleep 4
