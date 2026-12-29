@@ -41,13 +41,17 @@ import android.widget.TextView;
 
 import org.json.JSONArray;
 import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -57,6 +61,7 @@ import java.util.concurrent.atomic.AtomicReference;
 /** Shows the page in assets/index.html and gives it saving, photos, copying, files and the back button. */
 public class MainActivity extends Activity {
     private static final int PICK_PHOTOS = 1;
+    private static final String GALLERY = "com.sec.android.gallery3d";
     private static final long SPLASH_AFTER = 60 * 60 * 1000L; // away for more than one hour
 
     private static final int SPLASH_FOR = 1300;
@@ -231,15 +236,7 @@ public class MainActivity extends Activity {
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> done, FileChooserParams params) {
                 if (picking != null) picking.onReceiveValue(null);
                 picking = done;
-                Intent i;
-                boolean several = params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE; // Notes takes several, Colours takes one
-                if (Build.VERSION.SDK_INT >= 33) {
-                    i = new Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*");
-                    if (several) i.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, Math.min(20, MediaStore.getPickImagesMaxLimit()));
-                } else {
-                    i = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
-                            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, several);
-                }
+                Intent i = photos(params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE); // Notes takes several, Colours takes one
                 try {
                     startActivityForResult(i, PICK_PHOTOS);
                 } catch (ActivityNotFoundException e) {
@@ -253,22 +250,64 @@ public class MainActivity extends Activity {
         web.loadUrl("file:///android_asset/index.html");
     }
 
+    /** Samsung's Gallery itself. The phone's default photo app only if Gallery isn't there. */
+    private Intent photos(boolean several) {
+        Intent one = new Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI).setType("image/*");
+        Intent more = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
+                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        if (several) one.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        for (Intent i : several ? new Intent[]{more, one} : new Intent[]{one}) {
+            Intent g = new Intent(i).setPackage(GALLERY);
+            if (g.resolveActivity(getPackageManager()) != null) return g;
+        }
+        return several ? more : one;
+    }
+
+    /** Copies what was picked straight away, while the phone still lets the app read it. */
+    private Uri[] copies(List<Uri> from) {
+        File dir = PickProvider.folder(this);
+        File[] old = dir.listFiles();
+        if (old != null) for (File f : old) f.delete();
+        List<Uri> out = new ArrayList<>();
+        String why = "";
+        for (Uri u : from) {
+            File f = new File(dir, System.currentTimeMillis() + "-" + out.size() + ".img");
+            try (InputStream in = getContentResolver().openInputStream(u); OutputStream o = new FileOutputStream(f)) {
+                if (in == null) throw new IOException("no picture came back");
+                byte[] b = new byte[65536];
+                for (int n; (n = in.read(b)) > 0; ) o.write(b, 0, n);
+                out.add(PickProvider.uri(f));
+            } catch (Exception e) {
+                why = e.getClass().getSimpleName();
+            }
+        }
+        if (!why.isEmpty()) {
+            String say = JSONObject.quote("Gallery couldn't share " + (out.isEmpty() ? "that photo" : "some photos") + " (" + why + ")");
+            runOnUiThread(() -> run("toast(" + say + ")"));
+        }
+        return out.isEmpty() ? null : out.toArray(new Uri[0]);
+    }
+
     @Override
     protected void onActivityResult(int request, int result, Intent i) {
         super.onActivityResult(request, result, i);
         if (request != PICK_PHOTOS || picking == null) return;
-        Uri[] list = null;
+        ValueCallback<Uri[]> done = picking;
+        picking = null;
+        List<Uri> list = new ArrayList<>();
         if (result == RESULT_OK && i != null) {
             ClipData c = i.getClipData();
-            if (c != null) {
-                list = new Uri[c.getItemCount()];
-                for (int n = 0; n < list.length; n++) list[n] = c.getItemAt(n).getUri();
-            } else if (i.getData() != null) {
-                list = new Uri[]{i.getData()};
-            }
+            if (c != null) for (int n = 0; n < c.getItemCount(); n++) if (c.getItemAt(n).getUri() != null) list.add(c.getItemAt(n).getUri());
+            if (list.isEmpty() && i.getData() != null) list.add(i.getData());
         }
-        picking.onReceiveValue(list);
-        picking = null;
+        if (list.isEmpty()) {
+            done.onReceiveValue(null);
+            return;
+        }
+        new Thread(() -> {
+            Uri[] got = copies(list);
+            runOnUiThread(() -> done.onReceiveValue(got));
+        }).start();
     }
 
     @Override
@@ -404,6 +443,37 @@ public class MainActivity extends Activity {
             }
         }
 
+        /** The image open in Colours. It stays on this phone and is never backed up. Empty text removes it. */
+        @JavascriptInterface
+        public void keepImage(String base64) {
+            AtomicFile f = image();
+            if (base64.isEmpty()) {
+                f.delete();
+                return;
+            }
+            FileOutputStream o = null;
+            try {
+                o = f.startWrite();
+                o.write(Base64.decode(base64, Base64.DEFAULT));
+                f.finishWrite(o);
+            } catch (IOException | IllegalArgumentException e) {
+                if (o != null) f.failWrite(o);
+            }
+        }
+
+        @JavascriptInterface
+        public String loadImage() {
+            try {
+                return Base64.encodeToString(image().readFully(), Base64.NO_WRAP);
+            } catch (IOException e) {
+                return "";
+            }
+        }
+
+        private AtomicFile image() {
+            return new AtomicFile(new File(getNoBackupFilesDir(), "image"));
+        }
+
         /** Removes photo files that no note uses any more. */
         @JavascriptInterface
         public void tidy(String keep) {
@@ -422,7 +492,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean copy(String text) {
             runOnUiThread(() -> ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE))
-                    .setPrimaryClip(ClipData.newPlainText("Interior Sizing", text)));
+                    .setPrimaryClip(ClipData.newPlainText("Interior Design", text)));
             return Build.VERSION.SDK_INT < 33;
         }
 

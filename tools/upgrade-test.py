@@ -38,7 +38,7 @@ def put(local, name):
     adb("push", local, "/data/local/tmp/put")
     sh("cat /data/local/tmp/put | run-as %s sh -c 'cat > files/data/%s'" % (A, name))
 
-six = old_v == "1.2.0"  # already has the colour choices of today
+six = old_v in ("1.2.0", "1.3.0")  # already has the colour choices of today
 state = {"ver": 4 if first else 6 if six else 5, "unit": "ft", "also": "in", "fav": ["sofa", "item-dry", "item-mpe"], "fn": {"sofa": "Room Name"},
          "nt": [{"id": "n1", "t": "Title", "g": "Client Name", "b": "Note text", "u": 1766000000000, "p": [{"k": "photoone", "w": 1, "h": 1, "z": 160}]}],
          "sites": [{"id": "s1", "t": "Client Name", "u": 1766000000000, "c": {"0.1": 1}, "x": ["My item"]}],
@@ -46,6 +46,8 @@ state = {"ver": 4 if first else 6 if six else 5, "unit": "ft", "also": "in", "fa
          "own": [{"id": "own1", "own": 1, "n": "My Entry", "g": "Seating", "w": 30, "d": 30, "h": 30}],
          "r": {"wk": 32}, "my": {"mpes2": 28, "clcs7": 11, "mvas0": 64}, "notes": {"mpe": "My note"}, "v": {"kW": 96, "kH": 96}, "o": {"kt": "s"},
          **({"bgc": "plum", "cdc": "berry", "mbc": "butter", "abc": "lilac"} if six else {"bgc": "S", "cdc": "C"}), "fl": {"b": {}, "m": {"c": 108, "d": 80}, "s": {}}}
+pals = old_v == "1.3.0"  # already has palettes
+if pals: state.update(ho=["conv", "sizeit"], hd=["abbr"], pn=1, pl=[{"id": "p1", "n": "Palette 1", "c": [["#8A9A7B", 1]], "u": 1766000000000}], cp="", cl=[["#8A9A7B", 1], ["#C46A4F", 0]])
 open("old-state.json", "w").write(json.dumps(state))
 photo = open("photo.jpg", "rb").read()
 
@@ -73,7 +75,8 @@ lost = [k for k in before if k not in ("ver", "bgc", "cdc") and before[k] != aft
 assert not lost, lost
 # the S and C colours are no longer choices, so they switch to the default
 assert [after[k] for k in ("ver", "bgc", "cdc", "mbc", "abc")] == [6, *(["plum", "berry", "butter", "lilac"] if six else ["black", "gray", "stone", "cream"])], after
-assert after["pl"] == [] and js(ws, "S.px.l") == "col"  # the new parts start empty
+assert js(ws, "S.px.l") == "col" and after["pd"] == (1 if pals else 0) and after["cn"] == (2 if pals else 5)  # an unsaved palette is still there
+assert pals or after["pl"] == []  # the new parts start empty
 assert read("photos/photoone.jpg") == photo
 for k, v in state.items():
     if k not in ("ver", "bgc", "cdc", "v", "o", "fl"):

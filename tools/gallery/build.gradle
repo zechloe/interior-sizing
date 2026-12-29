@@ -1,0 +1,8 @@
+plugins { id "com.android.application" version "8.7.3" }
+// A stand-in for Samsung's Gallery, only for the test phone. It answers like Gallery does, with made-up pictures.
+android {
+    namespace "testgallery"
+    compileSdk 35
+    defaultConfig { applicationId "com.sec.android.gallery3d"; minSdk 29; targetSdk 35; versionName "1"; versionCode 1 }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
