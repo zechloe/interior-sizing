@@ -60,6 +60,7 @@ assert js("S.cl[1].join()") == "#C46A4F,1", js("JSON.stringify(S.cl)")
 js("S.pl=[];S.cp='';S.pn=0;draw()"); tap("#plsave"); time.sleep(1); tap("#plnok"); time.sleep(1); assert js("S.pl.map(p=>p.n).join()") == "Palette 1"
 time.sleep(2); tap("#plout"); shot("6i-export"); tap("#plpng"); time.sleep(2); f = sh("ls -l /sdcard/Download"); print(f); assert "Palette 1.png" in f
 time.sleep(1); tap("#plmine"); assert js("route()") == "pals"; shot("6j-my-palettes")
+assert js("[...document.querySelectorAll('.pst i')].every(e=>e.offsetHeight>40&&e.offsetWidth>40)")  # the colours really show
 # the tabs remember their page
 tap('#nav [data-go="library"]'); tap('#nav [data-go="home"]'); assert js("route()") == "pals"
 sh("input keyevent BACK"); time.sleep(.8); assert js("route()") == "pick"; tap('#nav [data-go="home"]'); assert js("route()") == "home"
